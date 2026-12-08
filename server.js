@@ -50,6 +50,8 @@ connectDB()
   })
   .catch((err) => {
     console.error("Failed to connect to MongoDB:", err.message);
+    console.log(err);
+    
     process.exit(1);
   });
 
