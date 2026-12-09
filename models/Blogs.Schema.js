@@ -1,6 +1,8 @@
 import { Schema, model } from "mongoose";
 
 export const BLOG_STATUSES = ["draft", "published", "archived"];
+// Filters on the public blog list (blogs.html)
+export const BLOG_CATEGORIES = ["Wellness", "Architecture", "Nature", "Lifestyle", "Insights", "News & Updates"];
 
 export const slugify = (text) =>
   text
@@ -34,6 +36,7 @@ const BlogSchema = new Schema(
     imageAlt: { type: String, trim: true, maxlength: 200 },
 
     excerpt: { type: String, trim: true, maxlength: 300 },
+    category: { type: String, enum: BLOG_CATEGORIES },
 
     // SEO
     metaTitle: { type: String, trim: true, maxlength: 70 },
@@ -69,6 +72,7 @@ const BlogSchema = new Schema(
 );
 
 BlogSchema.index({ status: 1, publishedAt: -1 });
+BlogSchema.index({ status: 1, category: 1, publishedAt: -1 });
 BlogSchema.index({ author: 1, updatedAt: -1 });
 BlogSchema.index({ title: "text", content: "text" });
 

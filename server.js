@@ -9,6 +9,7 @@ import adminRoutes from "./routes/admin.routes.js";
 import imageRoutes from "./routes/image.routes.js";
 import blogRoutes from "./routes/blog.routes.js";
 import enquiryRoutes from "./routes/enquiry.routes.js";
+import newsletterRoutes from "./routes/newsletter.routes.js";
 import { notFound, errorHandler } from "./middleware/error.js";
 
 const app = express();
@@ -37,6 +38,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/images", imageRoutes);
 app.use("/api/blogs", blogRoutes);
 app.use("/api/enquiries", enquiryRoutes);
+app.use("/api/newsletter", newsletterRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

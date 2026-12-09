@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { Blog, BLOG_STATUSES, slugify } from "../models/Blogs.Schema.js";
+import { Blog, BLOG_STATUSES, BLOG_CATEGORIES, slugify } from "../models/Blogs.Schema.js";
 import { BlogSessionView, BlogDailyStats } from "../models/BlogAnalytics.Schema.js";
 import { BlogActivity, BLOG_ACTIVITY_ACTIONS, logBlogActivity } from "../models/BlogActivity.Schema.js";
 import { AppError, requireFields } from "../utils/AppError.js";
@@ -59,13 +59,18 @@ function readBody(body) {
     if (!BLOG_STATUSES.includes(body.status)) throw new AppError(400, `status must be one of: ${BLOG_STATUSES.join(", ")}`, "INVALID_STATUS");
     out.status = body.status;
   }
+  if (body.category !== undefined) {
+    const c = String(body.category).trim();
+    if (c && !BLOG_CATEGORIES.includes(c)) throw new AppError(400, `category must be one of: ${BLOG_CATEGORIES.join(", ")}`, "INVALID_CATEGORY");
+    out.category = c || undefined; // empty clears it
+  }
   return out;
 }
 
 /* ---------- activity helpers ---------- */
 const words = (html) => (String(html || "").replace(/<[^>]*>/g, " ").match(/\S+/g) || []).length;
 const clip = (v) => (v === undefined || v === null || v === "" ? undefined : String(v).slice(0, 200));
-const TRACKED_FIELDS = ["title", "blogSlug", "status", "content", "excerpt", "imageAlt", "metaTitle", "metaDescription", "metaKeywords"];
+const TRACKED_FIELDS = ["title", "blogSlug", "status", "category", "content", "excerpt", "imageAlt", "metaTitle", "metaDescription", "metaKeywords"];
 
 /** What changed between two versions of a blog, for the activity log. */
 function diffBlog(before, after, coverReplaced) {
@@ -124,7 +129,8 @@ function checkPublish(user, fromStatus, toStatus) {
 /* ------------------------------------------------------------------ */
 
 /**
- * GET /api/blogs?page=1&search=yoga&sort=newest|oldest
+ * GET /api/blogs?page=1&search=yoga&sort=newest|oldest&category=Wellness&limit=6&exclude=<blog id>
+ * (exclude: leave one blog out, e.g. the featured story shown above the list)
  * Published blogs only, 10 per page, without the article body.
  */
 export async function listBlogs(req, res) {
@@ -132,6 +138,13 @@ export async function listBlogs(req, res) {
   const filter = { status: "published" };
   const search = String(req.query.search || "").trim().slice(0, 100);
   if (search) filter.title = new RegExp(escapeRegex(search), "i");
+  const category = String(req.query.category || "").trim();
+  if (category) {
+    if (!BLOG_CATEGORIES.includes(category)) throw new AppError(400, `category must be one of: ${BLOG_CATEGORIES.join(", ")}`, "INVALID_CATEGORY");
+    filter.category = category;
+  }
+  const exclude = String(req.query.exclude || "");
+  if (mongoose.isValidObjectId(exclude)) filter._id = { $ne: exclude };
   const sort = req.query.sort === "oldest" ? { publishedAt: 1, _id: 1 } : { publishedAt: -1, _id: -1 };
 
   const [blogs, total] = await Promise.all([
@@ -154,7 +167,7 @@ export async function getBlogBySlug(req, res) {
 
   // Up to 3 other recent posts for "Keep reading"
   const related = await Blog.find({ status: "published", _id: { $ne: blog._id } })
-    .select("title blogSlug imageSrc imageAlt excerpt publishedAt readingTime")
+    .select("title blogSlug imageSrc imageAlt excerpt category publishedAt readingTime")
     .sort({ publishedAt: -1 })
     .limit(3);
 
@@ -200,6 +213,8 @@ export async function listManageBlogs(req, res) {
   if (req.query.status && BLOG_STATUSES.includes(req.query.status)) filter.status = req.query.status;
   const search = String(req.query.search || "").trim().slice(0, 100);
   if (search) filter.title = new RegExp(escapeRegex(search), "i");
+  const category = String(req.query.category || "").trim();
+  if (category && BLOG_CATEGORIES.includes(category)) filter.category = category;
 
   const [blogs, total] = await Promise.all([
     Blog.find(filter).select(LIST_FIELDS).sort({ updatedAt: -1 }).skip(skip).limit(limit).populate("author", AUTHOR_FIELDS),
