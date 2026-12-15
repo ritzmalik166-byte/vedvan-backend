@@ -9,6 +9,7 @@ import adminRoutes from "./routes/admin.routes.js";
 import imageRoutes from "./routes/image.routes.js";
 import blogRoutes from "./routes/blog.routes.js";
 import enquiryRoutes from "./routes/enquiry.routes.js";
+import careerRoutes from "./routes/career.routes.js";
 import newsletterRoutes from "./routes/newsletter.routes.js";
 import { notFound, errorHandler } from "./middleware/error.js";
 
@@ -21,6 +22,7 @@ app.use(express.urlencoded({ extended: true }));
 
 // Uploaded images: UPLOAD_ROOT/<username>/<file>  →  /uploads/<username>/<file>
 fs.mkdirSync(config.uploadRoot, { recursive: true });
+fs.mkdirSync(config.resumeRoot, { recursive: true }); // private: never served statically
 app.use(
   "/uploads",
   express.static(config.uploadRoot, {
@@ -38,6 +40,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/images", imageRoutes);
 app.use("/api/blogs", blogRoutes);
 app.use("/api/enquiries", enquiryRoutes);
+app.use("/api/careers", careerRoutes);
 app.use("/api/newsletter", newsletterRoutes);
 
 app.use(notFound);
